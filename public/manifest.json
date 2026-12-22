@@ -1,0 +1,32 @@
+{
+  "name": "Lane Rush Game by Void",
+  "short_name": "Lane Rush",
+  "description": "Dodge traffic, jump barriers, duck overhead gates, collect coins, and race for the global high score!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0e1424",
+  "theme_color": "#0e1424",
+  "categories": ["games", "racing", "action"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
