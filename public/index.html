@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Lane Rush Game by Void</title>
   <meta name="description" content="Lane Rush Game by Void — dodge traffic, jump barriers, slide under gates, grab power-ups, and race for the top score free online!" />
+  <meta name="theme-color" content="#0e1424" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lane Rush" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Outfit:wght@600;800;900&display=swap" rel="stylesheet" />
@@ -79,7 +87,8 @@
           <div class="ctrl-box"><span class="ctrl-key">↑ / Space</span>Jump Barrier</div>
           <div class="ctrl-box"><span class="ctrl-key">↓ / S</span>Duck Gate</div>
         </div>
-        <p class="subtitle" style="margin:10px 0 0;font-size:0.78rem;">On mobile: swipe left, right, up, or down anywhere!</p>
+        <p class="subtitle" style="margin:10px 0 0;font-size:0.78rem;">On mobile: swipe left, right, up, or down anywhere! · <a href="./privacy.html" style="color:#9bf6ff;text-decoration:none;">Privacy</a></p>
+        <button id="btn-install-app" class="btn-secondary hidden" style="width:100%;margin-top:10px;border-color:rgba(56,229,154,0.55);color:#82ffca;">📲 Install App on Device</button>
       </div>
     </div>
 
@@ -274,5 +283,29 @@
   <script src="./audio.js"></script>
   <script src="./online.js"></script>
   <script src="./game.js"></script>
+  <script>
+    // Register Service Worker for offline play & Play Store TWA / PWA installability
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('btn-install-app');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+    }
+  </script>
 </body>
 </html>
