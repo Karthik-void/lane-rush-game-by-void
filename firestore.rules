@@ -1,0 +1,214 @@
+rules_version = '2';
+
+// ===============================================================
+// LANE RUSH — Cloud Firestore Security Rules (Prototype)
+// ===============================================================
+//
+// IMPORTANT SETUP STEP (Owner Control):
+//   Before deploying, replace 'REPLACE_WITH_OWNER_UID' inside isOwner()
+//   below with your real Firebase Authentication UID (sign in once with
+//   Google / a non-anonymous provider in the Owner panel to copy your UID),
+//   and set the same UID in public/firebase-config.js.
+//   Until replaced, isOwner() will match no user (fails closed).
+//
+//   Deploy with:  firebase deploy --only firestore:rules
+//
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: settings
+// Document ID: live (ONLY this document ID is accessible)
+// Access:
+//   - get: public (every player reads live game config & announcements)
+//   - list: denied
+//   - create / update: single owner (non-anonymous auth) with strict validation
+//   - delete: denied
+// Fields (all required, no extra fields allowed):
+//   - maintenance: bool - toggles maintenance screen
+//   - maintenanceMessage: string (0..200 chars) - shown during maintenance
+//   - announcement: string (0..160 chars) - live banner message
+//   - baseSpeedMultiplier: number (int or float, 0.5..2.0) - global game speed
+//   - obstacleDensity: number (int or float, 0.5..1.8) - global spawn density
+//   - doubleCoins: bool - enables 2x coin event
+//   - doubleScore: bool - enables 2x score event
+//   - theme: string enum ('auto' | 'day' | 'sunset' | 'night') - world lighting
+//   - updatedAt: timestamp (must equal request.time / serverTimestamp())
+//
+// Collection: leaderboard
+// Document ID: {entryId} (1..128 chars)
+// Access:
+//   - get: public
+//   - list: public with query limit <= 100 (unbounded list allowed only for owner)
+//   - create: any signed-in player (including anonymous auth) with strict validation
+//   - update: denied (scores are immutable once submitted)
+//   - delete: single owner only (moderation / clearing leaderboard)
+// Fields (all required, immutable after creation, no extra fields allowed):
+//   - name: string (1..16 chars, must contain non-whitespace) - player arcade nickname
+//   - score: int (0..5000000) - final run score
+//   - distance: int (0..500000) - distance traveled
+//   - coins: int (0..100000) - coins collected
+//   - carId: string enum ('sunset' | 'cyber' | 'taxi' | 'police' | 'mint')
+//   - ownerUid: string (must equal request.auth.uid) - submitting player's Auth UID
+//   - createdAt: timestamp (must equal request.time / serverTimestamp())
+//
+// All other paths and subcollections are explicitly denied.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is signed in (including anonymous auth)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the caller is the single game owner using a non-anonymous provider.
+    // Replace 'REPLACE_WITH_OWNER_UID' with your real Firebase Auth UID.
+    function isOwner() {
+      return isAuthenticated()
+        && request.auth.uid == 'REPLACE_WITH_OWNER_UID'
+        && 'firebase' in request.auth.token
+        && 'sign_in_provider' in request.auth.token.firebase
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Verify all required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Verify no unexpected/extraneous fields exist on the resulting document
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Verify a value is a string within [minLen, maxLen] characters
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Verify a value is an integer within [minVal, maxVal]
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // Verify a value is a finite int or float within [minVal, maxVal]
+    // (In CEL, NaN and out-of-range infinities evaluate comparisons to false)
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Verify a timestamp field was set using serverTimestamp()
+    function isServerTimestamp(val) {
+      return val is timestamp && val == request.time;
+    }
+
+    // ===============================================================
+    // Domain Validators (called on both create and update where allowed)
+    // ===============================================================
+
+    function isValidSettings(data) {
+      let allowedFields = [
+        'maintenance',
+        'maintenanceMessage',
+        'announcement',
+        'baseSpeedMultiplier',
+        'obstacleDensity',
+        'doubleCoins',
+        'doubleScore',
+        'theme',
+        'updatedAt'
+      ];
+      let validThemes = ['auto', 'day', 'sunset', 'night'];
+
+      return hasOnlyAllowedFields(allowedFields)
+        && hasRequiredFields(allowedFields)
+        && data.maintenance is bool
+        && isValidString(data.maintenanceMessage, 0, 200)
+        && isValidString(data.announcement, 0, 160)
+        && isNumberInRange(data.baseSpeedMultiplier, 0.5, 2.0)
+        && isNumberInRange(data.obstacleDensity, 0.5, 1.8)
+        && data.doubleCoins is bool
+        && data.doubleScore is bool
+        && data.theme is string
+        && data.theme in validThemes
+        && isServerTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      let allowedFields = [
+        'name',
+        'score',
+        'distance',
+        'coins',
+        'carId',
+        'ownerUid',
+        'createdAt'
+      ];
+      let validCars = ['sunset', 'cyber', 'taxi', 'police', 'mint'];
+
+      return hasOnlyAllowedFields(allowedFields)
+        && hasRequiredFields(allowedFields)
+        && isValidString(data.name, 1, 16)
+        && data.name.trim().size() >= 1
+        && isIntInRange(data.score, 0, 5000000)
+        && isIntInRange(data.distance, 0, 500000)
+        && isIntInRange(data.coins, 0, 100000)
+        && data.carId is string
+        && data.carId in validCars
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && isServerTimestamp(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Live game settings — ONLY the 'live' document is accessible
+    match /settings/live {
+      // Intentionally public so every online player receives live config & announcements
+      allow get: if true;
+      allow list: if false;
+
+      // Owner-only creation and updates, both enforcing full schema validation
+      allow create: if isOwner() && isValidSettings(request.resource.data);
+      allow update: if isOwner() && isValidSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Public global leaderboard — immutable player scores, owner moderation
+    match /leaderboard/{entryId} {
+      // Intentionally public arcade leaderboard (no PII stored; contains nickname & score only)
+      allow get: if true;
+      // Enforce reasonable query pagination for public reads (e.g., limit(25) passes);
+      // owner may run unbounded list queries for moderation/clearing.
+      allow list: if isOwner()
+        || (request.query.limit != null && request.query.limit <= 100);
+
+      // Any signed-in player (including anonymous auth) can submit a valid score
+      allow create: if isAuthenticated()
+        && entryId.size() <= 128
+        && isValidLeaderboardEntry(request.resource.data);
+
+      // Scores are immutable once submitted
+      allow update: if false;
+
+      // Only the verified non-anonymous owner may delete entries
+      allow delete: if isOwner();
+    }
+
+    // ===============================================================
+    // Explicit Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
