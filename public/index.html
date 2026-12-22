@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lane Rush Game by Void</title>
+  <meta name="description" content="Lane Rush Game by Void — dodge traffic, jump barriers, slide under gates, grab power-ups, and race for the top score free online!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Outfit:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas" aria-label="Lane Rush game canvas"></canvas>
+
+    <!-- Live Owner Announcement Banner -->
+    <div id="announcement-bar" class="announcement-bar hidden" role="status"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud">
+      <div class="hud-left">
+        <div class="hud-pill hud-score" title="Score">
+          <span>🏆</span><span id="hud-score">0</span>
+        </div>
+        <div class="hud-pill hud-coin" title="Coins">
+          <span>🪙</span><span id="hud-coins">0</span>
+        </div>
+        <div id="hud-event-2x" class="hud-pill hud-event hidden">2× Event</div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-mute" class="icon-btn" title="Toggle sound" aria-label="Toggle sound">🔊</button>
+        <button id="btn-pause" class="icon-btn hidden" title="Pause" aria-label="Pause">⏸</button>
+        <button id="btn-owner-open" class="icon-btn owner-btn" title="Owner Control Panel" aria-label="Owner Control Panel">👑</button>
+      </div>
+    </div>
+
+    <!-- Active Power-ups -->
+    <div id="powerup-tray"></div>
+
+    <!-- Speedometer -->
+    <div id="speed-badge" class="speed-badge hidden">
+      <div id="speed-num" class="speed-num">90</div>
+      <div class="speed-unit">KM/H</div>
+    </div>
+
+    <!-- START OVERLAY -->
+    <div id="overlay-start" class="overlay">
+      <div class="card">
+        <div id="mode-pill" class="online-pill local"><span class="dot"></span><span>Free to Play · Local Preview</span></div>
+        <h1 class="title-logo">LANE RUSH</h1>
+        <div style="font-size:0.86rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#2de2e6;margin:-2px 0 8px;">Game by Void</div>
+        <p class="subtitle">Dodge traffic, jump barriers, duck gates &amp; chase the high score!</p>
+
+        <div class="stat-strip">
+          <div class="stat-box">
+            <div id="start-best" class="stat-val cyan">0</div>
+            <div class="stat-lbl">Best Score</div>
+          </div>
+          <div class="stat-box">
+            <div id="start-coins" class="stat-val gold">0</div>
+            <div class="stat-lbl">Bank Coins</div>
+          </div>
+          <div class="stat-box">
+            <div id="start-car" class="stat-val">🚗</div>
+            <div class="stat-lbl">Ride</div>
+          </div>
+        </div>
+
+        <button id="btn-play" class="btn-play">▶ Play Free</button>
+
+        <div class="btn-row">
+          <button id="btn-garage" class="btn-secondary">🏎 Garage</button>
+          <button id="btn-leaderboard" class="btn-secondary">🏅 Top Scores</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="ctrl-box"><span class="ctrl-key">← / →</span>Switch Lane</div>
+          <div class="ctrl-box"><span class="ctrl-key">↑ / Space</span>Jump Barrier</div>
+          <div class="ctrl-box"><span class="ctrl-key">↓ / S</span>Duck Gate</div>
+        </div>
+        <p class="subtitle" style="margin:10px 0 0;font-size:0.78rem;">On mobile: swipe left, right, up, or down anywhere!</p>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card">
+        <h2 class="modal-title">Paused</h2>
+        <p class="subtitle">Take a breather — the highway waits.</p>
+        <button id="btn-resume" class="btn-play">▶ Resume</button>
+        <div class="btn-row">
+          <button id="btn-restart-pause" class="btn-secondary">🔄 Restart</button>
+          <button id="btn-home-pause" class="btn-secondary">🏠 Home</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="card">
+        <div id="gameover-best-badge" class="new-best hidden">✨ New Personal Best!</div>
+        <h2 class="modal-title">Wrecked!</h2>
+        <p id="gameover-reason" class="subtitle">So close — run it back!</p>
+
+        <div class="stat-strip">
+          <div class="stat-box">
+            <div id="go-score" class="stat-val cyan">0</div>
+            <div class="stat-lbl">Score</div>
+          </div>
+          <div class="stat-box">
+            <div id="go-dist" class="stat-val">0m</div>
+            <div class="stat-lbl">Distance</div>
+          </div>
+          <div class="stat-box">
+            <div id="go-coins" class="stat-val gold">+0</div>
+            <div class="stat-lbl">Coins</div>
+          </div>
+        </div>
+
+        <form id="score-form" class="field">
+          <label for="player-name">Your Racer Name (for leaderboard)</label>
+          <div style="display:flex;gap:8px;">
+            <input id="player-name" class="input" type="text" maxlength="16" placeholder="Speedster" autocomplete="nickname" />
+            <button type="submit" id="btn-submit-score" class="btn-secondary" style="flex:0 0 auto;min-width:92px;">Save</button>
+          </div>
+          <div id="submit-msg" class="owner-msg" style="min-height:16px;margin-top:6px;"></div>
+        </form>
+
+        <button id="btn-retry" class="btn-play">🔁 Race Again</button>
+        <div class="btn-row">
+          <button id="btn-go-lb" class="btn-secondary">🏅 Top Scores</button>
+          <button id="btn-go-home" class="btn-secondary">🏠 Home</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GARAGE OVERLAY -->
+    <div id="overlay-garage" class="overlay hidden">
+      <div class="card">
+        <h2 class="modal-title">🏎 Garage</h2>
+        <p class="subtitle">Bank Coins: <strong style="color:var(--gold)" id="garage-coins">0</strong></p>
+        <div id="garage-grid" class="garage-grid"></div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button id="btn-garage-close" class="btn-secondary">← Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD OVERLAY -->
+    <div id="overlay-leaderboard" class="overlay hidden">
+      <div class="card wide">
+        <div class="owner-header">
+          <div>
+            <h2 class="modal-title" style="margin:0;">🏅 Top Racers</h2>
+            <div id="lb-subtitle" style="font-size:0.8rem;color:var(--muted);font-weight:600;">Loading scores...</div>
+          </div>
+          <button id="btn-lb-refresh" class="icon-btn" title="Refresh" aria-label="Refresh leaderboard">↻</button>
+        </div>
+        <ul id="lb-list" class="lb-list"></ul>
+        <div class="btn-row" style="margin-top:14px;">
+          <button id="btn-lb-close" class="btn-secondary">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAINTENANCE OVERLAY (Controlled ONLY by Owner) -->
+    <div id="overlay-maintenance" class="overlay hidden">
+      <div class="card">
+        <div style="font-size:3rem;margin-bottom:8px;">🚧</div>
+        <h2 class="modal-title">Pit Stop!</h2>
+        <p id="maintenance-text" class="subtitle">The owner has temporarily paused the game. Check back soon!</p>
+        <button id="btn-maint-owner" class="btn-secondary" style="width:100%;">👑 Owner Sign-In</button>
+      </div>
+    </div>
+
+    <!-- OWNER-ONLY CONTROL PANEL -->
+    <div id="overlay-owner" class="overlay hidden">
+      <div class="card wide">
+        <div class="owner-header">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <h2 class="modal-title" style="margin:0;">👑 Owner Control</h2>
+            <span id="owner-mode-badge" class="owner-badge">Locked</span>
+          </div>
+          <button id="btn-owner-close" class="icon-btn" title="Close" aria-label="Close">✕</button>
+        </div>
+
+        <!-- Auth View (shown when locked) -->
+        <div id="owner-auth-view">
+          <div id="owner-auth-note" class="note-box"></div>
+          <div id="owner-local-auth">
+            <div class="field">
+              <label id="owner-pass-label" for="owner-pass">Create Owner Passcode (Local Preview)</label>
+              <input id="owner-pass" class="input" type="password" placeholder="Enter passcode (min 4 chars)" />
+            </div>
+            <button id="btn-owner-local-login" class="btn-play" style="font-size:1.05rem;padding:12px;">Unlock Owner Panel</button>
+          </div>
+          <div id="owner-firebase-auth" class="hidden">
+            <button id="btn-owner-google-login" class="btn-play" style="font-size:1.05rem;padding:12px;">Sign in with Owner Google Account</button>
+            <div id="owner-uid-box" class="note-box warn hidden" style="margin-top:12px;"></div>
+          </div>
+          <div id="owner-auth-msg" class="owner-msg err"></div>
+        </div>
+
+        <!-- Controls View (shown ONLY to verified owner) -->
+        <div id="owner-controls-view" class="hidden">
+          <div class="note-box" id="owner-live-status">Only you can change these settings.</div>
+
+          <div class="toggle-grid">
+            <label class="toggle-row">
+              <span>🚧 Pause Game (Maintenance)</span>
+              <input type="checkbox" id="ctrl-maintenance" />
+            </label>
+            <label class="toggle-row">
+              <span>🪙 2× Coins Event</span>
+              <input type="checkbox" id="ctrl-double-coins" />
+            </label>
+            <label class="toggle-row">
+              <span>✨ 2× Score Event</span>
+              <input type="checkbox" id="ctrl-double-score" />
+            </label>
+            <div class="toggle-row" style="padding:5px 10px;">
+              <span>🌆 Theme</span>
+              <select id="ctrl-theme" class="select" style="width:auto;padding:5px 8px;font-size:0.82rem;">
+                <option value="auto">Auto Cycle</option>
+                <option value="day">Sunny Day</option>
+                <option value="sunset">Sunset</option>
+                <option value="night">Neon Night</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ctrl-speed">Game Speed Multiplier</label>
+            <div class="range-row">
+              <input type="range" id="ctrl-speed" min="0.6" max="1.8" step="0.05" value="1" />
+              <span id="ctrl-speed-val" class="range-val">1.00×</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ctrl-density">Obstacle Density</label>
+            <div class="range-row">
+              <input type="range" id="ctrl-density" min="0.6" max="1.6" step="0.05" value="1" />
+              <span id="ctrl-density-val" class="range-val">1.00×</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ctrl-announcement">Global Announcement Banner (leave empty to hide)</label>
+            <input id="ctrl-announcement" class="input" type="text" maxlength="160" placeholder="e.g. Weekend 2× Coins is LIVE! Beat 10,000!" />
+          </div>
+
+          <div class="field">
+            <label for="ctrl-maint-msg">Maintenance Message (shown when paused)</label>
+            <input id="ctrl-maint-msg" class="input" type="text" maxlength="200" placeholder="Updating tracks — back in 5 minutes!" />
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-owner-save" class="btn-play" style="flex:2;font-size:1.02rem;padding:12px;">💾 Publish Live Settings</button>
+            <button id="btn-owner-signout" class="btn-secondary" style="flex:1;">Lock</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-owner-manage-lb" class="btn-secondary">🛡 Moderate Scores</button>
+            <button id="btn-owner-clear-lb" class="btn-secondary btn-danger">🗑 Wipe Leaderboard</button>
+          </div>
+          <div id="owner-save-msg" class="owner-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./online.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
